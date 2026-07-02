@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVAC X · Connections Solver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f4efe6; --paper2:#efe7d8; --ink:#221c33; --sub:#6c6580;
+  --tile:#ffffff; --tileline:#e4dccb; --sel:#3a3350; --accent:#6c5ce7; --pink:#ff5c8a;
+  --y:#ffcf3f; --g:#79c46a; --b:#5fb0ef; --p:#c186e6;
+  --shadow:0 10px 30px rgba(40,30,70,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:'DM Sans',system-ui,sans-serif;color:var(--ink);
+  background:
+    radial-gradient(1000px 500px at 8% -8%, #fff3d6 0, transparent 55%),
+    radial-gradient(900px 520px at 100% 0%, #ffe0ec 0, transparent 52%),
+    radial-gradient(800px 600px at 50% 120%, #e2ecff 0, transparent 55%),
+    var(--paper);
+  min-height:100vh}
+.top{display:flex;align-items:center;gap:14px;padding:20px 30px}
+.brand{font-family:'Fraunces',serif;font-weight:800;font-size:30px;letter-spacing:-.5px}
+.brand .x{color:var(--accent);position:relative}
+.brand .x::after{content:"";position:absolute;left:-2px;right:-2px;bottom:4px;height:8px;
+  background:var(--pink);opacity:.35;border-radius:6px;z-index:-1}
+.sub{color:var(--sub);font-size:13.5px;max-width:520px}
+.team{margin-left:auto;text-align:right;color:var(--sub);font-size:12px;line-height:1.5}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:26px;
+  padding:6px 30px 50px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:980px){.app{grid-template-columns:1fr}}
+
+/* ---- game card ---- */
+.game{background:rgba(255,255,255,.55);backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.7);border-radius:26px;padding:22px 22px 26px;box-shadow:var(--shadow)}
+.gtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.gtitle{font-family:'Fraunces',serif;font-weight:800;font-size:22px}
+.gtitle small{display:block;font-family:'DM Sans';font-weight:500;color:var(--sub);font-size:12.5px;margin-top:2px}
+.psel{border:1px solid var(--tileline);background:#fff;border-radius:12px;padding:9px 12px;
+  font-family:inherit;font-size:14px;color:var(--ink);outline:none;max-width:190px}
+.psel:focus{border-color:var(--accent)}
+.hintline{min-height:22px;margin:10px 2px;font-size:14px;color:var(--accent);font-weight:600}
+.hintline.bad{color:var(--pink)} .hintline.good{color:#1f9d55}
+
+#solved{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.grp{border-radius:16px;padding:12px 16px;color:#231b12;animation:drop .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes drop{from{transform:translateY(-8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.grp .n{font-family:'Fraunces',serif;font-weight:800;font-size:15px;letter-spacing:.3px}
+.grp .w{font-size:13px;font-weight:600;opacity:.8;margin-top:2px;letter-spacing:.6px}
+
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{position:relative;aspect-ratio:1.5/1;border-radius:16px;background:var(--tile);
+  border:1px solid var(--tileline);display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:6px;cursor:pointer;user-select:none;
+  font-weight:700;font-size:clamp(11px,1.4vw,15px);letter-spacing:.4px;text-transform:uppercase;
+  box-shadow:0 2px 0 rgba(40,30,70,.06);transition:transform .12s, background .15s, color .15s, box-shadow .12s}
+.tile:hover{transform:translateY(-2px)}
+.tile:active{transform:scale(.96)}
+.tile.sel{background:var(--sel);color:#fff;border-color:var(--sel);box-shadow:0 6px 16px rgba(58,51,80,.35);transform:translateY(-2px)}
+.tile.pulse{animation:pulse .6s ease 2}
+@keyframes pulse{50%{box-shadow:0 0 0 4px var(--accent)}}
+.tile.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+.tile.trap::after{content:"⚠";position:absolute;top:5px;right:8px;font-size:11px;opacity:.8}
+.tile.trap{outline:2px dashed var(--pink);outline-offset:-4px}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.dots{display:flex;gap:7px;margin-right:auto;align-items:center}
+.dots span{width:13px;height:13px;border-radius:50%;background:var(--sel);opacity:.9;transition:.3s}
+.dots span.used{background:var(--tileline);transform:scale(.8)}
+.dots b{font-size:12px;color:var(--sub);font-weight:600;margin-right:4px}
+.btn{border:0;border-radius:999px;padding:11px 16px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:.14s}
+.btn:hover{transform:translateY(-1px)} .btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.b-ghost{background:#fff;border:1px solid var(--tileline);color:var(--ink)}
+.b-primary{background:var(--ink);color:#fff}
+.b-accent{background:var(--accent);color:#fff}
+.b-pink{background:var(--pink);color:#fff}
+
+/* ---- assistant / console ---- */
+.rail{display:flex;flex-direction:column;gap:18px;position:sticky;top:14px}
+.card{background:var(--ink);border-radius:22px;padding:18px 18px 20px;color:#e9e6ff;box-shadow:var(--shadow)}
+.card h3{margin:0 0 6px;font-family:'Fraunces',serif;font-size:16px;font-weight:800;color:#fff}
+.card p{margin:0 0 12px;color:#a9a3c9;font-size:13px;line-height:1.55}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tab{font-size:12px;padding:6px 11px;border-radius:8px;border:1px solid #3a3552;color:#a9a3c9;cursor:pointer}
+.tab.on{color:#fff;border-color:var(--accent);background:rgba(108,92,231,.18)}
+.qsel{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.qsel span{font-size:11.5px;padding:5px 9px;border-radius:7px;border:1px solid #3a3552;color:#a9a3c9;cursor:pointer}
+.qsel span.on{color:#8affea;border-color:#8affea}
+pre{margin:0;padding:13px;border-radius:12px;background:#12101f;border:1px solid #2b2740;
+  color:#cfe;font:11.5px/1.5 'JetBrains Mono';overflow:auto;max-height:230px}
+.kw{color:#ff8fb7}.fn{color:#7cf1d6}.num{color:#ffd479}
+table{width:100%;border-collapse:collapse;font:11.5px 'JetBrains Mono'}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #2b2740}
+th{color:#8a84ad} .trapv{color:var(--pink);font-weight:700}
+.engine{font-size:11.5px;color:#8a84ad;margin-top:10px}
+.stat{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.stat div{flex:1;min-width:80px;background:rgba(255,255,255,.05);border-radius:12px;padding:9px 11px;text-align:center}
+.stat b{font-family:'Fraunces';font-size:20px;display:block} .stat span{font-size:10px;color:#8a84ad;letter-spacing:.5px}
+.hide{display:none}
+.toast{position:fixed;left:50%;top:22px;transform:translateX(-50%) translateY(-20px);
+  background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;font-weight:700;font-size:15px;
+  box-shadow:var(--shadow);opacity:0;transition:.25s;pointer-events:none;z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+.cf{position:absolute;width:10px;height:14px;border-radius:2px;will-change:transform,opacity}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:0 0 28px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">EVAC&nbsp;<span class="x">X</span></div>
+  <div class="sub">a database-powered <b>NYT&nbsp;Connections</b> solving assistant — group 16 words into 4, beat the red herrings.</div>
+  <div class="team">Kushagra Gupta · Nishkarsh Khandelwal<br>Ritik Sharma · Vaishnavi&nbsp;B</div>
+</div>
+
+<div class="app">
+  <!-- GAME -->
+  <div class="game">
+    <div class="gtop">
+      <div class="gtitle" id="gtitle">Create four groups of four!<small id="gsub"></small></div>
+      <select class="psel" id="puzzle"></select>
+    </div>
+    <div class="hintline" id="hint">Tap four words you think belong together, then Submit — or let the assistant help.</div>
+    <div id="solved"></div>
+    <div id="grid"></div>
+    <div class="controls">
+      <div class="dots" id="dots"><b>Mistakes</b></div>
+      <button class="btn b-ghost"  id="shuffle">Shuffle</button>
+      <button class="btn b-ghost"  id="deselect">Deselect</button>
+      <button class="btn b-primary" id="submit" disabled>Submit</button>
+    </div>
+    <div class="controls">
+      <button class="btn b-accent" id="hintbtn">💡 Hint from DB</button>
+      <button class="btn b-pink"   id="trapbtn">⚠ Reveal traps</button>
+      <button class="btn b-ghost"  id="auto">✦ Auto-solve</button>
+      <button class="btn b-ghost"  id="reset">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- ASSISTANT / SQL -->
+  <div class="rail">
+    <div class="card">
+      <h3>Under the hood — live SQL</h3>
+      <p>Every hint the game gives comes from a query over the relational database.</p>
+      <div class="tabs">
+        <div class="tab on" data-t="sql">Query</div>
+        <div class="tab" data-t="res">Result</div>
+      </div>
+      <div class="qsel" id="qsel">
+        <span class="on" data-q="order">Q2 · which group first</span>
+        <span data-q="trap">Q3 · trap finder</span>
+      </div>
+      <pre id="sqlBox"></pre>
+      <div id="resBox" class="hide"></div>
+      <div class="engine" id="engine">⏳ starting SQL engine…</div>
+    </div>
+    <div class="card">
+      <h3>Database at a glance</h3>
+      <div class="stat">
+        <div><b id="stP">–</b><span>PUZZLES</span></div>
+        <div><b id="stW">–</b><span>WORDS</span></div>
+        <div><b id="stA">–</b><span>SIGNALS</span></div>
+      </div>
+      <p style="margin-top:12px">4 tables · 3NF · indexed FKs. The solver ranks groups by average
+      association confidence and flags words whose strongest signal points to the wrong group.</p>
+    </div>
+  </div>
+</div>
+<footer>EVAC X · DBMS course project · the “solver” is a set of SQL queries over a relational Connections database.</footer>
+
+<div class="toast" id="toast"></div>
+<div id="confetti"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script>
+/*__DATA__*/
+/*__DBSQL__*/
+
+const PAL={1:getCss('--y'),2:getCss('--g'),3:getCss('--b'),4:getCss('--p')};
+function getCss(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+const $=id=>document.getElementById(id);
+
+let cur, tiles=[], sel=new Set(), solvedCats=[], mistakes=4, over=false, showT=false, curQ='order';
+
+// ---------- setup ----------
+const psel=$('puzzle');
+DATA.puzzles.forEach(p=>{const o=document.createElement('option');
+  o.value=p.id;o.textContent=`#${p.id} · ${p.title}`;psel.appendChild(o);});
+$('stP').textContent=DATA.puzzles.length;
+$('stW').textContent=DATA.puzzles.reduce((s,p)=>s+p.words.length,0);
+$('stA').textContent=DATA.puzzles.reduce((s,p)=>s+p.words.length,0)+  // approx (true+traps)
+  DATA.puzzles.reduce((s,p)=>s+p.traps.length,0);
+
+function catById(id){return cur.categories.find(c=>c.id===id);}
+function wordsOf(catId){return cur.words.filter(w=>w.cat===catId);}
+function trapTexts(){return new Set(cur.traps.map(t=>t.text));}
+
+function load(pid){
+  cur=DATA.puzzles.find(p=>p.id==pid);
+  sel.clear(); solvedCats=[]; mistakes=4; over=false; showT=false;
+  tiles=cur.words.map(w=>w.id); shuffle(tiles);
+  $('gsub').textContent=`Puzzle: “${cur.title}” · ${cur.date}`;
+  setHint('Tap four words you think belong together, then Submit — or let the assistant help.');
+  render(); showSQL(); runResult();
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}}
+
+function setHint(t,cls){const h=$('hint');h.textContent=t;h.className='hintline'+(cls?' '+cls:'');}
+
+// ---------- render ----------
+function render(){
+  // solved bands
+  const sv=$('solved'); sv.innerHTML='';
+  solvedCats.forEach(cid=>{const c=catById(cid);
+    const bar=document.createElement('div');bar.className='grp';bar.style.background=PAL[c.difficulty];
+    bar.innerHTML=`<div class="n">${c.name}</div><div class="w">${wordsOf(cid).map(w=>w.text).join('   ·   ')}</div>`;
+    sv.appendChild(bar);});
+  // grid
+  const g=$('grid');g.innerHTML='';
+  const tset=trapTexts();
+  const W={};cur.words.forEach(w=>W[w.id]=w);
+  tiles.forEach(id=>{const w=W[id];
+    const t=document.createElement('div');t.className='tile';t.textContent=w.text;t.dataset.id=id;
+    if(sel.has(id))t.classList.add('sel');
+    if(showT&&tset.has(w.text)){t.classList.add('trap');
+      const tr=cur.traps.find(x=>x.text===w.text);
+      t.title=`Trap: strongest signal is “${catById(tr.guess).name}”, but it truly belongs to “${catById(w.cat).name}”.`;}
+    t.onclick=()=>toggle(id);
+    g.appendChild(t);});
+  // dots
+  const d=$('dots');d.querySelectorAll('span').forEach(s=>s.remove());
+  for(let i=0;i<4;i++){const s=document.createElement('span');if(i>=mistakes)s.classList.add('used');d.appendChild(s);}
+  $('submit').disabled=(sel.size!==4||over);
+}
+
+function toggle(id){
+  if(over)return;
+  if(sel.has(id))sel.delete(id);
+  else{if(sel.size>=4)return;sel.add(id);}
+  render();
+}
+
+// ---------- submit ----------
+function submit(){
+  if(sel.size!==4||over)return;
+  const ids=[...sel];
+  const cats=ids.map(id=>cur.words.find(w=>w.id===id).cat);
+  const counts={};cats.forEach(c=>counts[c]=(counts[c]||0)+1);
+  const [topCat,topN]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+  if(topN===4){                       // correct group
+    solveGroup(+topCat,true);
+  }else{
+    mistakes--;
+    ids.forEach(id=>{const el=document.querySelector(`.tile[data-id="${id}"]`);el&&el.classList.add('shake');
+      setTimeout(()=>el&&el.classList.remove('shake'),400);});
+    if(topN===3){setHint('So close — one away!','bad');toast('One away…');}
+    else{setHint('Not a group. Try again — or ask the assistant.','bad');toast('Nope!');}
+    if(mistakes<=0){over=true;setTimeout(revealRest,500);}
+    render();
+  }
+}
+function solveGroup(cid,cheer){
+  if(solvedCats.includes(cid))return;
+  solvedCats.push(cid);
+  tiles=tiles.filter(id=>cur.words.find(w=>w.id===id).cat!==cid);
+  sel.clear();render();
+  const c=catById(cid);
+  setHint(`Solved “${c.name}”! ${solvedCats.length}/4 groups.`,'good');
+  if(cheer)burst(PAL[c.difficulty]);
+  if(solvedCats.length===4){over=true;win();}
+}
+function revealRest(){
+  const rest=cur.order.filter(cid=>!solvedCats.includes(cid));
+  let i=0;const iv=setInterval(()=>{if(i>=rest.length){clearInterval(iv);setHint('Revealed the solution. Hit Reset to try another.','bad');return;}
+    solveGroup(rest[i],false);i++;},450);
+}
+function win(){setHint('Solved it — nicely done! 🎉','good');toast('Puzzle solved! 🎉');bigBurst();}
+
+// ---------- assistant (DB-powered) ----------
+function hint(){
+  if(over)return;
+  const next=cur.order.find(cid=>!solvedCats.includes(cid));  // Q2: highest-confidence unsolved
+  if(next==null)return;
+  const c=catById(next);
+  document.querySelectorAll('.tile').forEach(t=>{
+    const w=cur.words.find(x=>x.id==t.dataset.id);
+    if(w&&w.cat===next)t.classList.add('pulse'),setTimeout(()=>t.classList.remove('pulse'),1300);});
+  setHint(`Assistant: safest group is “${c.name}” (avg confidence ${c.conf}). Its 4 words are pulsing.`,'good');
+  toast('Hint from SQL 💡');
+  curQ='order';syncQ();showSQL();runResult();
+}
+function toggleTraps(){showT=!showT;$('trapbtn').classList.toggle('b-ghost',showT);render();
+  if(showT){curQ='trap';syncQ();showSQL();runResult();
+    setHint(cur.traps.length?`Traps marked: ${cur.traps.map(t=>t.text).join(', ')} — their strongest signal points to the wrong group.`
+      :'No hard traps in this puzzle.',cur.traps.length?'bad':'good');}
+}
+
+// ---------- SQL panel ----------
+const SQL={order:DATA.orderSql,trap:DATA.trapSql};
+function fmt(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/\b(WITH|AS|SELECT|FROM|JOIN|ON|WHERE|AND|OR|GROUP|BY|ORDER|CASE|WHEN|THEN|ELSE|END|OVER|PARTITION|ROUND|ROW_NUMBER|DESC)\b/g,'<span class="kw">$1</span>')
+  .replace(/\b(AVG|COUNT)\b/g,'<span class="fn">$1</span>')
+  .replace(/\b(\d+\.?\d*)\b/g,'<span class="num">$1</span>');}
+function showSQL(){$('sqlBox').innerHTML=fmt(SQL[curQ].replace(/:p\b/g,cur.id));}
+function syncQ(){document.querySelectorAll('#qsel span').forEach(x=>x.classList.toggle('on',x.dataset.q===curQ));}
+
+let db=null;
+initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/'+f})
+ .then(S=>{db=new S.Database();db.run(DB_SQL);$('engine').innerHTML='🟢 SQL engine ready — results are live.';runResult();})
+ .catch(_=>{$('engine').innerHTML='🟡 Offline: query shown; result table needs the internet once for sql.js.';});
+function runResult(){const box=$('resBox');if(!db)return;
+  const r=db.exec(SQL[curQ].replace(/:p\b/g,cur.id));if(!r.length){box.innerHTML='<div class="engine">no rows</div>';return;}
+  const {columns,values}=r[0];let h='<table><tr>'+columns.map(c=>`<th>${c}</th>`).join('')+'</tr>';
+  values.forEach(row=>{h+='<tr>'+row.map(v=>`<td class="${v==='TRAP'?'trapv':''}">${v}</td>`).join('')+'</tr>';});
+  box.innerHTML=h+'</table>';}
+
+// ---------- toast + confetti ----------
+let tt;function toast(m){const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),1400);}
+function burst(color){spawn(26,[color]);}
+function bigBurst(){spawn(120,[PAL[1],PAL[2],PAL[3],PAL[4],getCss('--pink'),getCss('--accent')]);}
+function spawn(n,cols){const box=$('confetti');
+  for(let i=0;i<n;i++){const c=document.createElement('div');c.className='cf';
+    c.style.background=cols[i%cols.length];
+    const x=innerWidth/2,y=innerHeight/2;c.style.left=x+'px';c.style.top=y+'px';
+    box.appendChild(c);
+    const ang=Math.random()*6.283,sp=6+Math.random()*9,vx=Math.cos(ang)*sp,vy=Math.sin(ang)*sp-6;
+    let px=x,py=y,t=0;
+    (function frame(){t++;px+=vx;py+=vy+t*0.6;c.style.transform=`translate(${px-x}px,${py-y}px) rotate(${t*18}deg)`;
+      c.style.opacity=Math.max(0,1-t/60);if(t<60)requestAnimationFrame(frame);else c.remove();})();}
+}
+
+// ---------- wire ----------
+psel.onchange=()=>load(psel.value);
+$('submit').onclick=submit;
+$('shuffle').onclick=()=>{shuffle(tiles);render();};
+$('deselect').onclick=()=>{sel.clear();render();};
+$('reset').onclick=()=>load(cur.id);
+$('hintbtn').onclick=hint;
+$('trapbtn').onclick=toggleTraps;
+$('auto').onclick=()=>{if(over)return;over=true;setHint('Auto-solving in the DB’s confidence order…','good');revealRest();};
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+  $('sqlBox').classList.toggle('hide',t.dataset.t!=='sql');$('resBox').classList.toggle('hide',t.dataset.t!=='res');});
+document.querySelectorAll('#qsel span').forEach(s=>s.onclick=()=>{curQ=s.dataset.q;syncQ();showSQL();runResult();});
+
+load(DATA.puzzles[0].id);
+</script>
+</body>
+</html>
